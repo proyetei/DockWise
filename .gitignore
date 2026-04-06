@@ -1,0 +1,36 @@
+# Build output
+**/bin/
+**/obj/
+
+# NuGet
+*.nupkg
+*.snupkg
+**/packages/
+
+# Secrets / local config
+**/appsettings.Development.json
+**/appsettings.Local.json
+*.user
+
+# Visual Studio / VSCode
+.vs/
+.vscode/
+*.suo
+*.user
+
+# Rider
+.idea/
+*.sln.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+.dockerignore
+
+# EF Core migrations
+# **/Migrations/
+
+# .NET publish output
+**/publish/
