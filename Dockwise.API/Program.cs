@@ -66,13 +66,15 @@ builder.Services.AddScoped<IRuleCheck, DeprecatedMaintainerRule>();
 // ── Build ───────────────────────────────────────────────────────────────────
 var app = builder.Build();
 
-// Auto-apply EF Core migrations on startup in development
+// Auto-apply EF Core migrations on startup in ALL environments
+using var scope = app.Services.CreateScope();
+var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+db.Database.Migrate();
+
+
+// Development only middleware
 if (app.Environment.IsDevelopment())
 {
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.Migrate();
-
     app.UseSwagger();
     app.UseSwaggerUI();
 }
