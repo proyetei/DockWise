@@ -55,6 +55,14 @@ public class AnalysisRecord
     [Column("report_json", TypeName = "jsonb")]
     public string ReportJson { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Authenticated user who submitted this analysis. Null for anonymous sessions.
+    /// </summary>
+    [Column("user_id")]
+    public Guid? UserId { get; set; }
+
+    public User? User { get; set; }
+
     [Column("created_at")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
