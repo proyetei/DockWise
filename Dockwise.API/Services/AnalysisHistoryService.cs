@@ -8,9 +8,10 @@ namespace Dockwise.API.Services;
 
 public interface IAnalysisHistoryService
 {
-    Task<AnalysisRecord> SaveAsync(string rawDockerfile, string? sessionId, AnalysisReport report);
+    Task<AnalysisRecord> SaveAsync(string rawDockerfile, string? sessionId, AnalysisReport report, Guid? userId = null);
     Task<AnalysisReport?> GetByIdAsync(Guid id);
     Task<List<AnalysisReport>> GetBySessionAsync(string sessionId, int limit = 20);
+    Task<List<AnalysisReport>> GetByUserAsync(Guid userId, int limit = 20);
 }
 
 public class AnalysisHistoryService : IAnalysisHistoryService
@@ -31,12 +32,14 @@ public class AnalysisHistoryService : IAnalysisHistoryService
     public async Task<AnalysisRecord> SaveAsync(
         string rawDockerfile,
         string? sessionId,
-        AnalysisReport report)
+        AnalysisReport report,
+        Guid? userId = null)
     {
         var record = new AnalysisRecord
         {
             Id             = report.Id,
             SessionId      = sessionId,
+            UserId         = userId,
             DockerfileRaw  = rawDockerfile,
             OverallScore   = report.OverallScore,
             ScoreSecurity  = report.ScoreBreakdown.Security,
@@ -70,7 +73,23 @@ public class AnalysisHistoryService : IAnalysisHistoryService
             .AsNoTracking()
             .Where(r => r.SessionId == sessionId)
             .OrderByDescending(r => r.CreatedAt)
-            .Take(Math.Min(limit, 50))   // hard cap — never return more than 50
+            .Take(Math.Min(limit, 50))
+            .ToListAsync();
+
+        return records
+            .Select(r => DeserializeReport(r.ReportJson))
+            .Where(r => r is not null)
+            .Cast<AnalysisReport>()
+            .ToList();
+    }
+
+    public async Task<List<AnalysisReport>> GetByUserAsync(Guid userId, int limit = 20)
+    {
+        var records = await _db.AnalysisRecords
+            .AsNoTracking()
+            .Where(r => r.UserId == userId)
+            .OrderByDescending(r => r.CreatedAt)
+            .Take(Math.Min(limit, 50))
             .ToListAsync();
 
         return records

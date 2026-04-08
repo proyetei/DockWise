@@ -1,5 +1,8 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using Dockwise.API.Models;
 using Dockwise.API.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Dockwise.API.Controllers;
@@ -26,6 +29,7 @@ public class AnalysisController : ControllerBase
     /// <summary>
     /// Submit a Dockerfile for analysis.
     /// Returns a full scored report with per-line violations and fix suggestions.
+    /// If an authenticated user submits, the analysis is linked to their account.
     /// </summary>
     [HttpPost]
     [ProducesResponseType(typeof(AnalysisReport), StatusCodes.Status200OK)]
@@ -37,12 +41,14 @@ public class AnalysisController : ControllerBase
 
         try
         {
+            var userId = GetUserIdFromToken();
             var report = _engine.Analyze(request.DockerfileContent);
 
             await _history.SaveAsync(
                 rawDockerfile: request.DockerfileContent,
                 sessionId:     request.SessionId,
-                report:        report);
+                report:        report,
+                userId:        userId);
 
             _logger.LogInformation(
                 "Analysis {Id} completed — score {Score} ({Grade}), {Violations} violations",
@@ -86,5 +92,32 @@ public class AnalysisController : ControllerBase
 
         var reports = await _history.GetBySessionAsync(sessionId, limit);
         return Ok(reports);
+    }
+
+    /// <summary>
+    /// Get all analyses for the authenticated user (most recent first).
+    /// Requires a valid JWT token in the Authorization header.
+    /// </summary>
+    [HttpGet("user")]
+    [Authorize]
+    [ProducesResponseType(typeof(List<AnalysisReport>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> GetByUser([FromQuery] int limit = 20)
+    {
+        var userId = GetUserIdFromToken();
+        if (userId is null)
+            return Unauthorized(new { error = "Invalid token." });
+
+        var reports = await _history.GetByUserAsync(userId.Value, limit);
+        return Ok(reports);
+    }
+
+    // Extracts the user ID from the JWT sub claim if the request is authenticated.
+    private Guid? GetUserIdFromToken()
+    {
+        var sub = User.FindFirstValue(JwtRegisteredClaimNames.Sub)
+               ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        return sub is not null && Guid.TryParse(sub, out var id) ? id : null;
     }
 }

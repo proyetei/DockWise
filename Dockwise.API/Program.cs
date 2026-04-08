@@ -1,3 +1,4 @@
+using System.Text;
 using Dockwise.API.Data;
 using Dockwise.API.Rules;
 using Dockwise.API.Rules.Security;
@@ -5,7 +6,10 @@ using Dockwise.API.Rules.Performance;
 using Dockwise.API.Rules.Size;
 using Dockwise.API.Rules.Maintainability;
 using Dockwise.API.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,11 +25,56 @@ builder.Services.AddSwaggerGen(c =>
         Description = "Dockerfile static analysis that scores your Dockerfile across Security, " +
                       "Performance, Size, and Maintainability with line-level fix suggestions.",
     });
+
+    // Allow sending JWT from Swagger UI
+    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name         = "Authorization",
+        Type         = SecuritySchemeType.Http,
+        Scheme       = "Bearer",
+        BearerFormat = "JWT",
+        In           = ParameterLocation.Header,
+        Description  = "Enter your JWT token (without the 'Bearer ' prefix).",
+    });
+    c.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
+            },
+            Array.Empty<string>()
+        }
+    });
 });
 
 // ── Database ────────────────────────────────────────────────────────────────
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+// ── JWT Authentication ───────────────────────────────────────────────────────
+var jwtSection = builder.Configuration.GetSection("Jwt");
+var jwtSecret  = jwtSection["Secret"]
+    ?? throw new InvalidOperationException("Jwt:Secret is not configured.");
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer           = true,
+            ValidateAudience         = true,
+            ValidateLifetime         = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer              = jwtSection["Issuer"],
+            ValidAudience            = jwtSection["Audience"],
+            IssuerSigningKey         = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
+            ClockSkew                = TimeSpan.Zero,
+        };
+    });
+
+builder.Services.AddAuthorization();
 
 // ── CORS — allow Next.js dev server ────────────────────────────────────────
 builder.Services.AddCors(options =>
@@ -33,7 +82,7 @@ builder.Services.AddCors(options =>
     options.AddPolicy("Frontend", policy =>
         policy
             .WithOrigins(
-                "https://dockwise-frontend-proyeteis-projects.vercel.app",   // Next.js dev
+                "https://dockwise-frontend-proyeteis-projects.vercel.app",   // Next.js prod
                 "https://localhost:3000")
             .AllowAnyMethod()
             .AllowAnyHeader());
@@ -43,6 +92,7 @@ builder.Services.AddCors(options =>
 builder.Services.AddScoped<IDockerfileParserService, DockerfileParserService>();
 builder.Services.AddScoped<IAnalysisEngineService,  AnalysisEngineService>();
 builder.Services.AddScoped<IAnalysisHistoryService, AnalysisHistoryService>();
+builder.Services.AddScoped<IAuthService,            AuthService>();
 
 // ── Rule engine — register every IRuleCheck implementation ─────────────────
 // Adding a new rule = add one line here. The engine receives IEnumerable<IRuleCheck>
@@ -81,6 +131,8 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseCors("Frontend");
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 
 // Simple health check endpoint
