@@ -17,7 +17,7 @@ namespace Dockwise.API.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.0")
+                .HasAnnotation("ProductVersion", "9.0.4")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -74,6 +74,10 @@ namespace Dockwise.API.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("session_id");
 
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
                     b.Property<int>("ViolationCount")
                         .HasColumnType("integer")
                         .HasColumnName("violation_count");
@@ -86,7 +90,60 @@ namespace Dockwise.API.Migrations
                     b.HasIndex("SessionId")
                         .HasDatabaseName("ix_analysis_records_session_id");
 
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_analysis_records_user_id");
+
                     b.ToTable("analysis_records");
+                });
+
+            modelBuilder.Entity("Dockwise.API.Data.Entities.User", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("GoogleSub")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("google_sub");
+
+                    b.Property<string>("PasswordHash")
+                        .HasColumnType("text")
+                        .HasColumnName("password_hash");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasDatabaseName("ix_users_email");
+
+                    b.ToTable("users");
+                });
+
+            modelBuilder.Entity("Dockwise.API.Data.Entities.AnalysisRecord", b =>
+                {
+                    b.HasOne("Dockwise.API.Data.Entities.User", "User")
+                        .WithMany("AnalysisRecords")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Dockwise.API.Data.Entities.User", b =>
+                {
+                    b.Navigation("AnalysisRecords");
                 });
 #pragma warning restore 612, 618
         }
