@@ -83,7 +83,7 @@ builder.Services.AddCors(options =>
     options.AddPolicy("Frontend", policy =>
         policy
             .WithOrigins(
-                "https://dockwise-frontend-proyeteis-projects.vercel.app",   // Next.js prod
+                "https://dockwise-frontend.vercel.app/"  // Next.js prod
                 "http://localhost:3000")
             .AllowAnyMethod()
             .AllowAnyHeader());
