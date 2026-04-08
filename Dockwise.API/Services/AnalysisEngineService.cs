@@ -74,6 +74,40 @@ public class AnalysisEngineService : IAnalysisEngineService
         var stageCount       = fromInstructions.Count;
         var isMultiStage     = stageCount > 1;
 
+        // ── 7. Category scores with counts ──────────────────────────────────
+        var categoryScores = new List<CategoryScore>
+        {
+            new()
+            {
+                Category = "Security",
+                Score = scoreBreakdown.Security,
+                PassCount = CountPasses(RuleCategory.Security, violations),
+                ViolationCount = violations.Count(v => v.Category == RuleCategory.Security)
+            },
+            new()
+            {
+                Category = "Performance",
+                Score = scoreBreakdown.Performance,
+                PassCount = CountPasses(RuleCategory.Performance, violations),
+                ViolationCount = violations.Count(v => v.Category == RuleCategory.Performance)
+            },
+            new()
+            {
+                Category = "Size",
+                Score = scoreBreakdown.Size,
+                PassCount = CountPasses(RuleCategory.Size, violations),
+                ViolationCount = violations.Count(v => v.Category == RuleCategory.Size)
+            },
+            new()
+            {
+                Category = "Maintainability",
+                Score = scoreBreakdown.Maintainability,
+                PassCount = CountPasses(RuleCategory.Maintainability, violations),
+                ViolationCount = violations.Count(v => v.Category == RuleCategory.Maintainability)
+            },
+        };
+
+
         return new AnalysisReport
         {
             Id                  = Guid.NewGuid(),
@@ -131,4 +165,11 @@ public class AnalysisEngineService : IAnalysisEngineService
         >= 40 => "D",
         _     => "F",
     };
+
+
+    private static int CountPasses(RuleCategory category, List<RuleViolation> violations)
+    {
+        return 15 - violations.Count(v => v.Category == category);
+    }
+
 }

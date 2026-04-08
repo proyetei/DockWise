@@ -56,6 +56,11 @@ public class AnalysisReport
     public List<RuleViolation> Violations { get; init; } = new();
 
     /// <summary>
+    /// Per-category scores with pass/violation counts.
+    /// </summary>
+    public List<CategoryScore> CategoryScores { get; init; } = new();
+
+    /// <summary>
     /// The parsed instructions returned so the frontend can render
     /// an annotated view of the Dockerfile with violations highlighted inline.
     /// </summary>
