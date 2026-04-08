@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.AspNetCore.HttpOverrides;
 using Dockwise.API.Data;
 using Dockwise.API.Rules;
 using Dockwise.API.Rules.Security;
@@ -129,7 +130,10 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedFor,
+});
 app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
