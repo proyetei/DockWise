@@ -21,11 +21,13 @@ public class AuthService : IAuthService
 {
     private readonly AppDbContext _db;
     private readonly IConfiguration _config;
+    private readonly ILogger<AuthService> _logger;
 
-    public AuthService(AppDbContext db, IConfiguration config)
+    public AuthService(AppDbContext db, IConfiguration config, ILogger<AuthService> logger)
     {
         _db     = db;
         _config = config;
+        _logger = logger;
     }
 
     public async Task<AuthResponse?> RegisterAsync(RegisterRequest request)
@@ -65,51 +67,55 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponse?> GoogleLoginAsync(string idToken)
     {
-        var clientId = _config["Google:ClientId"]
-            ?? throw new InvalidOperationException("Google:ClientId is not configured.");
-
-        // Verify the token with Google — this checks signature, expiry, and audience
-        GoogleJsonWebSignature.Payload payload;
         try
         {
-            payload = await GoogleJsonWebSignature.ValidateAsync(idToken, new GoogleJsonWebSignature.ValidationSettings
+            var clientId = _config["Google:ClientId"];
+            if (string.IsNullOrWhiteSpace(clientId))
+            {
+                _logger.LogError("Google:ClientId is not configured");
+                return null;
+            }
+
+            // Verify the token with Google — checks signature, expiry, and audience
+            var payload = await GoogleJsonWebSignature.ValidateAsync(idToken, new GoogleJsonWebSignature.ValidationSettings
             {
                 Audience = [clientId],
             });
-        }
-        catch (Exception)
-        {
-            return null; // token was invalid, expired, or verification failed
-        }
 
-        var email     = payload.Email.Trim().ToLowerInvariant();
-        var googleSub = payload.Subject;
+            var email     = payload.Email.Trim().ToLowerInvariant();
+            var googleSub = payload.Subject;
 
-        // Find by Google sub first (most reliable), then fall back to email
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.GoogleSub == googleSub)
-                ?? await _db.Users.FirstOrDefaultAsync(u => u.Email == email);
+            // Find by Google sub first (most reliable), then fall back to email
+            var user = await _db.Users.FirstOrDefaultAsync(u => u.GoogleSub == googleSub)
+                    ?? await _db.Users.FirstOrDefaultAsync(u => u.Email == email);
 
-        if (user is null)
-        {
-            // First-time Google login — create the account
-            user = new User
+            if (user is null)
             {
-                Id        = Guid.NewGuid(),
-                Email     = email,
-                GoogleSub = googleSub,
-                CreatedAt = DateTime.UtcNow,
-            };
-            _db.Users.Add(user);
+                // First-time Google login — create the account
+                user = new User
+                {
+                    Id        = Guid.NewGuid(),
+                    Email     = email,
+                    GoogleSub = googleSub,
+                    CreatedAt = DateTime.UtcNow,
+                };
+                _db.Users.Add(user);
+            }
+            else if (user.GoogleSub is null)
+            {
+                // Existing email/password account — link Google to it
+                user.GoogleSub = googleSub;
+            }
+
+            await _db.SaveChangesAsync();
+
+            return BuildToken(user);
         }
-        else if (user.GoogleSub is null)
+        catch (Exception ex)
         {
-            // Existing email/password account — link Google to it
-            user.GoogleSub = googleSub;
+            _logger.LogError(ex, "Google token validation failed: {Message}", ex.Message);
+            return null;
         }
-
-        await _db.SaveChangesAsync();
-
-        return BuildToken(user);
     }
 
     private AuthResponse BuildToken(User user)
