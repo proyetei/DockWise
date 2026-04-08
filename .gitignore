@@ -29,8 +29,12 @@ Thumbs.db
 # Docker
 .dockerignore
 
-# EF Core migrations
-# **/Migrations/
 
 # .NET publish output
 **/publish/
+
+docker-compose.yml
+
+*.http
+launchSettings.json
+notes.txt
