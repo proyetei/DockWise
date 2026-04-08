@@ -26,9 +26,6 @@
 .DS_Store
 Thumbs.db
 
-# Docker
-.dockerignore
-
 
 # .NET publish output
 **/publish/
