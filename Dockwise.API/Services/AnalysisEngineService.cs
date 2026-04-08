@@ -116,6 +116,7 @@ public class AnalysisEngineService : IAnalysisEngineService
             Grade               = grade,
             ScoreBreakdown      = scoreBreakdown,
             ViolationSummary    = summary,
+            CategoryScores      = categoryScores,
             Violations          = violations,
             ParsedInstructions  = instructions,
             IsMultiStage        = isMultiStage,
