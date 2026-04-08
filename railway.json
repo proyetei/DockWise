@@ -1,6 +1,5 @@
 {
   "build": {
-    "builder": "dockerfile",
-    "dockerfile": "./Dockwise.API/Dockerfile"
+    "builder": "dockerfile"
   }
 }
