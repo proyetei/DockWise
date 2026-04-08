@@ -1,12 +1,12 @@
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
-COPY ["Dockwise.API.csproj", "./"]
-RUN dotnet restore "Dockwise.API.csproj"
+COPY ["Dockwise.API/Dockwise.API.csproj", "Dockwise.API/"]
+RUN dotnet restore "Dockwise.API/Dockwise.API.csproj"
 COPY . .
-RUN dotnet build "Dockwise.API.csproj" -c Release -o /app/build
+RUN dotnet build "Dockwise.API/Dockwise.API.csproj" -c Release -o /app/build
 
 FROM build AS publish
-RUN dotnet publish "Dockwise.API.csproj" -c Release -o /app/publish
+RUN dotnet publish "Dockwise.API/Dockwise.API.csproj" -c Release -o /app/publish
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0
 WORKDIR /app
