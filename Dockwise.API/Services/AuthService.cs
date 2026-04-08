@@ -77,9 +77,9 @@ public class AuthService : IAuthService
                 Audience = [clientId],
             });
         }
-        catch (InvalidJwtException)
+        catch (Exception)
         {
-            return null; // token was invalid or expired
+            return null; // token was invalid, expired, or verification failed
         }
 
         var email     = payload.Email.Trim().ToLowerInvariant();
